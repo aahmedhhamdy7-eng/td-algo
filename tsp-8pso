@@ -1,0 +1,94 @@
+import numpy as np
+
+# Distances entre les 10 villes (la ville 1 est à l'indice 0)
+distance_matrix = [
+    [0, 2, 2, 7, 15, 2, 5, 7, 6, 5],
+    [2, 0, 10, 4, 7, 3, 7, 15, 8, 2],
+    [2, 10, 0, 1, 4, 3, 3, 4, 2, 3],
+    [7, 4, 1, 0, 2, 15, 7, 7, 5, 4],
+    [7, 10, 4, 2, 0, 7, 3, 2, 2, 7],
+    [2, 3, 3, 7, 7, 0, 1, 7, 2, 10],
+    [5, 7, 3, 7, 3, 1, 0, 2, 1, 3],
+    [7, 7, 4, 7, 2, 7, 2, 0, 1, 10],
+    [6, 8, 2, 5, 2, 2, 1, 1, 0, 15],
+    [5, 2, 3, 4, 7, 10, 3, 10, 15, 0]
+]
+
+def decoder(x):
+    # Une position est un vecteur de nombres entre 0 et 1 (un par ville) :
+    # on classe les villes selon leur nombre, du plus petit au plus grand, ce qui donne l'ordre de visite
+    return np.argsort(x)
+
+def objective_function(x):
+    # Calcul de la valeur de la fonction objectif pour le vecteur x donné : la distance totale du tour
+    chemin = decoder(x)
+    distance = 0
+    for i in range(len(chemin) - 1):
+        distance += distance_matrix[chemin[i]][chemin[i + 1]]
+    distance += distance_matrix[chemin[-1]][chemin[0]]  # retour à la première ville
+    return distance
+
+def pso(num_particles, num_iterations, inertia_weight, cognitive_coeff, social_coeff,
+        position_min, position_max, velocity_min, velocity_max, n):
+    # Initialiser les positions et les vitesses des particules de manière aléatoire dans les bornes spécifiées
+    particles_position = np.random.uniform(position_min, position_max, size=(num_particles, n))
+    particles_velocity = np.random.uniform(velocity_min, velocity_max, size=(num_particles, n))
+
+    # Initialiser les positions et les valeurs personnelles meilleures en fonction des positions initiales
+    personal_best_positions = particles_position.copy()
+    personal_best_values = np.array([objective_function(p) for p in particles_position])
+
+    # Initialiser la position globale meilleure en fonction de la particule ayant la plus petite valeur personnelle meilleure
+    global_best_index = np.argmin(personal_best_values)
+    global_best_position = personal_best_positions[global_best_index, 🙂
+
+    for iteration in range(num_iterations):
+        for i in range(num_particles):
+            r1, r2 = np.random.rand(), np.random.rand()
+
+            # Mettre à jour la vitesse en utilisant les équations de mise à jour PSO
+            new_velocity = (inertia_weight * particles_velocity[i, 🙂
+                            + cognitive_coeff * r1 * (personal_best_positions[i, 🙂 - particles_position[i, 🙂)
+                            + social_coeff * r2 * (global_best_position - particles_position[i, 🙂))
+
+            # Clipper la vitesse pour rester dans les bornes spécifiées
+            particles_velocity[i, 🙂 = np.clip(new_velocity, velocity_min, velocity_max)
+
+            # Mettre à jour la position en fonction de la vitesse mise à jour
+            particles_position[i, 🙂 = np.clip(particles_position[i, 🙂 + particles_velocity[i, 🙂, position_min,
+                                               position_max)
+
+            # Mettre à jour le meilleur personnel si une meilleure solution est trouvée
+            current_value = objective_function(particles_position[i, 🙂)
+            if current_value < personal_best_values[i]:
+                personal_best_positions[i, 🙂 = particles_position[i, 🙂
+                personal_best_values[i] = current_value
+
+        # Mettre à jour le meilleur global en fonction de la particule ayant la plus petite valeur personnelle meilleure
+        global_best_index = np.argmin(personal_best_values)
+        global_best_position = personal_best_positions[global_best_index, 🙂
+
+    # Meilleure solution finale et sa valeur
+    best_solution = global_best_position
+    best_value = objective_function(best_solution)
+
+    return best_solution, best_value
+
+# Définir les paramètres pour l'algorithme PSO
+num_particles = 50
+num_iterations = 100
+inertia_weight = 0.7
+cognitive_coeff = np.random.uniform(0, 3)
+social_coeff = np.random.uniform(0, 3)
+position_min, position_max = 0, 1
+velocity_min, velocity_max = -1.0, 1.0
+n = 10
+
+# Exécuter l'algorithme PSO avec les paramètres spécifiés
+best_solution, best_value = pso(num_particles, num_iterations, inertia_weight, cognitive_coeff,
+                                social_coeff, position_min, position_max, velocity_min, velocity_max, n)
+
+# Afficher les résultats
+chemin = decoder(best_solution)
+print("Meilleure solution trouvée :", "-".join(str(v + 1) for v in list(chemin) + [chemin[0]]))
+print("Meilleure valeur trouvée :", best_value)

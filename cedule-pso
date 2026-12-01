@@ -1,0 +1,133 @@
+import numpy as np
+
+# Matrice des couts de transport
+couts = np.array([
+    [5, 3, 4],
+    [6, 7, 2]
+])
+
+stock = [8, 9]
+besoin = [4, 5, 8]
+
+nb_variables = 6
+
+
+def transformer(position):
+    disponible = stock.copy()
+    demande_restante = besoin.copy()
+
+    matrice = np.zeros((2, 3), dtype=int)
+
+    classement = np.argsort(position)
+
+    for indice in classement:
+        i = indice // 3
+        j = indice % 3
+
+        qte = min(disponible[i], demande_restante[j])
+
+        matrice[i, j] = qte
+
+        disponible[i] -= qte
+        demande_restante[j] -= qte
+
+    return matrice
+
+
+def calculer_cout(position):
+    resultat = transformer(position)
+    return np.sum(resultat * couts)
+
+
+def essaim(nb_particules, nb_tours, w_min, w_max, c1, c2,
+           borne_min, borne_max, v_min, v_max):
+
+    positions = np.random.uniform(
+        borne_min, borne_max, (nb_particules, nb_variables)
+    )
+
+    vitesses = np.random.uniform(
+        v_min, v_max, (nb_particules, nb_variables)
+    )
+
+    meilleurs_locaux = positions.copy()
+
+    couts_locaux = np.array([
+        calculer_cout(p) for p in positions
+    ])
+
+    indice = np.argmin(couts_locaux)
+    meilleur_global = positions[indice].copy()
+    cout_global = couts_locaux[indice]
+
+    historique = []
+
+    for tour in range(nb_tours):
+
+        inertie = w_max - (w_max - w_min) * tour / nb_tours
+
+        for k in range(nb_particules):
+
+            alea1 = np.random.rand()
+            alea2 = np.random.rand()
+
+            vitesses[k] = (
+                inertie * vitesses[k]
+                + c1 * alea1 * (meilleurs_locaux[k] - positions[k])
+                + c2 * alea2 * (meilleur_global - positions[k])
+            )
+
+            vitesses[k] = np.clip(vitesses[k], v_min, v_max)
+
+            positions[k] += vitesses[k]
+
+            positions[k] = np.clip(
+                positions[k], borne_min, borne_max
+            )
+
+            cout_actuel = calculer_cout(positions[k])
+
+            if cout_actuel < couts_locaux[k]:
+                meilleurs_locaux[k] = positions[k].copy()
+                couts_locaux[k] = cout_actuel
+
+        indice = np.argmin(couts_locaux)
+
+        if couts_locaux[indice] < cout_global:
+            meilleur_global = meilleurs_locaux[indice].copy()
+            cout_global = couts_locaux[indice]
+
+        historique.append(cout_global)
+
+    return meilleur_global, cout_global, historique
+
+
+# Parametres de l'essaim
+particules = 50
+tours = 100
+
+w_min = 0.4
+w_max = 0.9
+
+c1 = np.random.uniform(0, 3)
+c2 = np.random.uniform(0, 3)
+
+xmin, xmax = 0, 1
+vmin, vmax = -1, 1
+
+# Execution
+meilleure_position, meilleur_cout, historique = essaim(
+    particules, tours, w_min, w_max,
+    c1, c2, xmin, xmax, vmin, vmax
+)
+
+# Resultats
+matrice_finale = transformer(meilleure_position)
+
+print("Meilleure matrice de transport :")
+print(matrice_finale)
+
+print("Cout minimal :", meilleur_cout)
+print("Offres utilisees :", matrice_finale.sum(axis=1))
+print("Demandes satisfaites :", matrice_finale.sum(axis=0))
+print("Nombre d'iterations :", len(historique))

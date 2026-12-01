@@ -1,0 +1,286 @@
+import numpy as np
+
+# Valeurs et poids des 10 objets
+valeurs = np.array([12, 8, 20, 9, 14, 6, 16, 11, 7, 13])
+poids = np.array([3, 2, 6, 4, 5, 1, 4, 3, 2, 5])
+
+# Capacite maximale du sac
+capacite = 18
+
+
+# Decoder une position en solution binaire
+def decoder(x):
+    return (x > 0.5).astype(int)
+
+
+# Fonction objectif
+def objective_function(x):
+    sac = decoder(x)
+
+    poids_total = np.sum(sac * poids)
+    valeur_totale = np.sum(sac * valeurs)
+
+    # Penalite si la capacite est depassee
+    if poids_total > capacite:
+        return (poids_total - capacite) * 100
+
+    # PSO minimise : on inverse la valeur
+    return -valeur_totale
+
+
+# Algorithme PSO
+def pso(num_particles, num_iterations,
+        inertia_weight_min, inertia_weight_max,
+        cognitive_coeff, social_coeff,
+        position_min, position_max,
+        velocity_min, velocity_max, n):
+
+    # Initialisation des positions et vitesses
+    particles_position = np.random.uniform(
+        position_min, position_max, (num_particles, n)
+    )
+
+    particles_velocity = np.random.uniform(
+        velocity_min, velocity_max, (num_particles, n)
+    )
+
+    # Initialisation des meilleurs personnels
+    personal_best_positions = particles_position.copy()
+
+    personal_best_values = np.array([
+        objective_function(p)
+        for p in particles_position
+    ])
+
+    # Initialisation du meilleur global
+    global_best_index = np.argmin(personal_best_values)
+
+    global_best_position = personal_best_positions[
+        global_best_index
+    ].copy()
+
+    # Boucle des iterations
+    for iteration in range(num_iterations):
+
+        # Inertie decroissante
+        inertia_weight = inertia_weight_max - (
+            (inertia_weight_max - inertia_weight_min)
+            * iteration / num_iterations
+        )
+
+        for i in range(num_particles):
+
+            r1 = np.random.rand()
+            r2 = np.random.rand()
+
+            # Mise a jour de la vitesse
+            new_velocity = (
+                inertia_weight * particles_velocity[i]
+                + cognitive_coeff * r1 *
+                (personal_best_positions[i] - particles_position[i])
+                + social_coeff * r2 *
+                (global_best_position - particles_position[i])
+            )
+
+            particles_velocity[i] = np.clip(
+                new_velocity, velocity_min, velocity_max
+            )
+
+            # Mise a jour de la position
+            particles_position[i] = np.clip(
+                particles_position[i] + particles_velocity[i],
+                position_min, position_max
+            )
+
+            # Evaluation de la nouvelle solution
+            current_value = objective_function(
+                particles_position[i]
+            )
+
+            # Mise a jour du meilleur personnel
+            if current_value < personal_best_values[i]:
+
+                personal_best_positions[i] = (
+                    particles_position[i].copy()
+                )
+
+                personal_best_values[i] = current_value
+
+        # Mise a jour du meilleur global
+        global_best_index = np.argmin(personal_best_values)
+
+        global_best_position = personal_best_positions[
+            global_best_index
+        ].copy()
+
+        print(
+            "Iteration", iteration + 1,
+            "| Meilleure valeur :", -personal_best_values[global_best_index]
+        )
+
+    # Meilleure solution finale
+    best_solution = global_best_position
+    best_value = objective_function(best_solution)
+
+    return best_solution, best_value
+
+
+# Parametres PSO
+num_particles = 50
+num_iterations = 100
+
+inertia_weight_min = 0.4
+inertia_weight_max = 0.9
+
+cognitive_coeff = 2.0
+social_coeff = 2.0
+
+position_min = 0
+position_max = 1
+
+velocity_min = -1.0
+velocity_max = 1.0
+
+n = 10
+
+
+# Execution du PSO
+best_solution, best_value = pso(
+    num_particles,
+    num_iterations,
+    inertia_weight_min,
+    inertia_weight_max,
+    cognitive_coeff,
+    social_coeff,
+    position_min,
+    position_max,
+    velocity_min,
+    velocity_max,
+    n
+)
+
+
+# Affichage des resultats
+sac = decoder(best_solution)
+
+poids_total = np.sum(sac * poids)
+valeur_totale = np.sum(sac * valeurs)
+
+print("\n===== RESULTAT FINAL =====")
+
+print("Meilleure solution :", sac)
+print("Valeur totale :", valeur_totale)
+print("Poids total :", poids_total)
+print("Capacite maximale :", capacite)
+print("Objets selectionnes :", np.where(sac == 1)[0] + 1)
+Islem
+
+import random
+import numpy as np
+
+# Donnees des objets
+profits = np.array([10, 5, 15, 7, 6, 18, 3, 12, 9, 8])
+masses = np.array([2, 3, 5, 7, 1, 4, 1, 6, 3, 2])
+
+limite = 15
+nb_objets = len(profits)
+
+# Parametres ACO
+fourmis = 20
+iterations = 100
+evaporation = 0.5
+quantite_depot = 1.0
+importance_pheromone = 1.0
+importance_heuristique = 2.0
+
+# Initialisation
+trace = np.ones(nb_objets)
+attractivite = profits / masses
+
+# Historique des solutions
+memoire = []
+
+
+def calcul_profit(selection):
+    return sum(profits[j] for j in selection)
+
+
+def calcul_masse(selection):
+    return sum(masses[j] for j in selection)
+
+
+def choisir_objets():
+    selection = []
+    masse_actuelle = 0
+    disponibles = list(range(nb_objets))
+
+    while disponibles:
+        possibles = [
+            j for j in disponibles
+            if masse_actuelle + masses[j] <= limite
+        ]
+
+        if len(possibles) == 0:
+            break
+
+        scores = [
+            (trace[j] ** importance_pheromone)
+            * (attractivite[j] ** importance_heuristique)
+            for j in possibles
+        ]
+
+        objet = random.choices(possibles, weights=scores, k=1)[0]
+
+        selection.append(objet)
+        masse_actuelle += masses[objet]
+        disponibles.remove(objet)
+
+    return selection
+
+
+def actualiser_trace(ensemble):
+    global trace
+
+    trace *= evaporation
+
+    for selection in ensemble:
+        depot = quantite_depot * calcul_profit(selection) / sum(profits)
+
+        for j in selection:
+            trace[j] += depot
+
+
+def lancer_aco():
+    meilleure_selection = []
+    meilleur_profit = 0
+
+    for tour in range(iterations):
+
+        ensemble = [choisir_objets() for _ in range(fourmis)]
+
+        # Memoriser les solutions de cette iteration
+        memoire.append([s.copy() for s in ensemble])
+
+        # Actualiser les pheromones
+        actualiser_trace(ensemble)
+
+        candidat = max(ensemble, key=calcul_profit)
+
+        if calcul_profit(candidat) > meilleur_profit:
+            meilleure_selection = candidat.copy()
+            meilleur_profit = calcul_profit(candidat)
+
+    return meilleure_selection, meilleur_profit
+
+
+# Execution
+solution_finale, profit_final = lancer_aco()
+
+# Transformation en vecteur binaire
+resultat = [1 if j in solution_finale else 0
+            for j in range(nb_objets)]
+
+print("Meilleure solution :", resultat)
+print("Profit maximal :", profit_final)
+print("Masse totale :", calcul_masse(solution_finale))
+print("Nombre d'iterations memorisees :", len(memoire))

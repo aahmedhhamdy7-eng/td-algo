@@ -1,0 +1,144 @@
+import random
+import numpy as np
+
+# Donnees du probleme de transport
+tarifs = np.array([
+    [5, 3, 4],
+    [6, 7, 2]
+])
+
+stocks = [8, 9]
+besoins = [4, 5, 8]
+
+nb_lignes = len(stocks)
+nb_colonnes = len(besoins)
+nb_etapes = nb_lignes * nb_colonnes
+
+# Parametres ACO
+nombre_fourmis = 20
+nombre_tours = 100
+evaporation = 0.5
+depot = 10.0
+alpha = 1.0
+beta = 2.0
+
+# Initialisation des pheromones
+memoire_pheromone = np.ones((nb_etapes, nb_etapes))
+couts = tarifs.flatten()
+
+# Historique des solutions
+historique = []
+
+
+def evaluer_cout(matrice):
+    return int(np.sum(matrice * tarifs))
+
+
+def construire_solution(parcours):
+    stock_restant = stocks.copy()
+    besoin_restant = besoins.copy()
+
+    resultat = np.zeros((nb_lignes, nb_colonnes), dtype=int)
+
+    for position in parcours:
+        ligne, colonne = divmod(position, nb_colonnes)
+
+        quantite = min(stock_restant[ligne], besoin_restant[colonne])
+
+        resultat[ligne][colonne] = quantite
+
+        stock_restant[ligne] -= quantite
+        besoin_restant[colonne] -= quantite
+
+    return resultat
+
+
+def creer_parcours():
+    parcours = [random.choice(range(nb_etapes))]
+
+    while len(parcours) < nb_etapes:
+
+        disponibles = [
+            k for k in range(nb_etapes)
+            if k not in parcours
+        ]
+
+        scores = []
+
+        for k in disponibles:
+            score = (
+                memoire_pheromone[parcours[-1]][k] ** alpha
+            ) * (
+                (1 / couts[k]) ** beta
+            )
+
+            scores.append(score)
+
+        suivant = random.choices(disponibles, weights=scores, k=1)[0]
+
+        parcours.append(suivant)
+
+    return parcours
+
+
+def actualiser_pheromones(population):
+    global memoire_pheromone
+
+    memoire_pheromone *= evaporation
+
+    for parcours in population:
+
+        matrice = construire_solution(parcours)
+        cout = evaluer_cout(matrice)
+
+        if cout > 0:
+            quantite_pheromone = depot / cout
+
+            for depart, arrivee in zip(parcours[:-1], parcours[1:]):
+                memoire_pheromone[depart][arrivee] += quantite_pheromone
+
+
+def algorithme_aco():
+    meilleur_resultat = None
+    cout_minimal = float('inf')
+
+    for tour in range(nombre_tours):
+
+        population = [
+            creer_parcours()
+            for _ in range(nombre_fourmis)
+        ]
+
+        # Sauvegarder les parcours de toutes les fourmis
+        historique.append([p.copy() for p in population])
+
+        # Mise a jour des pheromones
+        actualiser_pheromones(population)
+
+        # Rechercher la meilleure solution du tour
+        meilleur_tour = min(
+            population,
+            key=lambda p: evaluer_cout(construire_solution(p))
+        )
+
+        matrice = construire_solution(meilleur_tour)
+        cout_actuel = evaluer_cout(matrice)
+
+        if cout_actuel < cout_minimal:
+            cout_minimal = cout_actuel
+            meilleur_resultat = matrice.copy()
+
+    return meilleur_resultat, cout_minimal
+
+
+# Execution de l'algorithme
+solution, cout_final = algorithme_aco()
+
+# Affichage
+print("Matrice de transport optimale trouvee :")
+print(solution)
+
+print("Cout total :", cout_final)
+print("Offres utilisees :", solution.sum(axis=1).tolist())
+print("Demandes satisfaites :", solution.sum(axis=0).tolist())
+print("Nombre d'iterations memorisees :", len(historique))
